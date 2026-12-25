@@ -27,6 +27,7 @@ const TutorDashboard = lazy(() => import('./pages/TutorDashboard'));
 const HRDashboard = lazy(() => import('./pages/HRDashboard'));
 const LandingPage = lazy(() => import('./pages/LandingPage'));
 const UnifiedAuth = lazy(() => import('./pages/UnifiedAuth'));
+const ActivateInvite = lazy(() => import('./pages/ActivateInvite'));
 const StudentJobs = lazy(() => import('./pages/StudentJobs'));
 const StudentLearningHub = lazy(() => import('./pages/StudentLearningHub'));
 const StudentCommunication = lazy(() => import('./pages/StudentCommunication'));
@@ -104,6 +105,9 @@ function parseRouteFromLocation() {
   if (path === '/student/practice') {
     const practiceTab = VALID_PRACTICE_TABS.includes(rawTab) ? rawTab : 'coding';
     return { page: 'student-practice', learningTab: 'tasks', learningTasksView: 'daily', commTab: 'messages', practiceTab, teacherId: null };
+  }
+  if (path === '/activate-invite') {
+    return { page: 'activate-invite', learningTab: 'tasks', learningTasksView: 'daily', commTab: 'messages', practiceTab: 'coding', teacherId: null };
   }
   if (path === '/dashboard') {
     return { page: 'dashboard', learningTab: 'tasks', learningTasksView: 'daily', commTab: 'messages', practiceTab: 'coding', teacherId: null };
@@ -528,6 +532,8 @@ export function AppContent() {
         return <UnifiedAuth initialMode="login" onNavigate={handleNavigate} />;
       case 'auth-signup':
         return <UnifiedAuth initialMode="signup" onNavigate={handleNavigate} />;
+      case 'activate-invite':
+        return <ActivateInvite onNavigate={handleNavigate} />;
       default:
         // Fallback for unrecognized routes
         if (!isAuthenticated) return <LandingPage onNavigate={handleNavigate} />;

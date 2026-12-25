@@ -262,20 +262,30 @@ router.post('/colleges/:collegeId/admins', async (req, res) => {
   try {
     const { collegeId } = req.params;
     const { userId } = req.body || {};
-    if (!userId) return res.status(400).json({ error: 'User ID is required' });
+    const identifier = String(userId || '').trim();
+    if (!identifier) return res.status(400).json({ error: 'User ID or email is required' });
 
-    const userRes = await pool.query('SELECT id FROM users WHERE id = $1', [userId]);
-    if (userRes.rows.length === 0) return res.status(404).json({ error: 'User not found' });
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(identifier);
+    let userRes;
+    if (isUuid) {
+      userRes = await pool.query('SELECT id FROM users WHERE id = $1', [identifier]);
+    } else if (identifier.includes('@')) {
+      userRes = await pool.query('SELECT id FROM users WHERE LOWER(email) = LOWER($1)', [identifier]);
+    } else {
+      return res.status(400).json({ error: 'Please enter a valid user UUID or registered email address' });
+    }
+    if (userRes.rows.length === 0) return res.status(404).json({ error: 'User not found with that ID or email' });
+    const resolvedUserId = userRes.rows[0].id;
 
     const colRes = await pool.query('SELECT id FROM colleges WHERE id = $1', [collegeId]);
     if (colRes.rows.length === 0) return res.status(404).json({ error: 'College not found' });
 
-    const existingRes = await pool.query('SELECT id FROM campus_users WHERE user_id = $1 AND college_id = $2', [userId, collegeId]);
+    const existingRes = await pool.query('SELECT id FROM campus_users WHERE user_id = $1 AND college_id = $2', [resolvedUserId, collegeId]);
     if (existingRes.rows.length > 0) return res.status(409).json({ error: 'User already has a campus identity in this college' });
 
     const result = await pool.query(
       "INSERT INTO campus_users (user_id, college_id, system_role) VALUES ($1, $2, 'COLLEGE_ADMIN') RETURNING *",
-      [userId, collegeId]
+      [resolvedUserId, collegeId]
     );
     res.status(201).json(result.rows[0]);
   } catch (error) {

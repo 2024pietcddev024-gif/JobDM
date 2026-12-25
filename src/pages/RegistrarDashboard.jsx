@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../services/apiClient';
+import SuperAdminOnboardingPanels from '../components/super-admin/SuperAdminOnboardingPanels';
 
 const fetchApi = async (path, method = 'GET', body = null) => {
   const token = localStorage.getItem('interviewiq_token');
@@ -30,7 +31,7 @@ const fetchApi = async (path, method = 'GET', body = null) => {
   if (!res.ok) {
     if (res.status === 401) throw new Error('Authentication required. Please sign in.');
     if (res.status === 403) throw new Error(data?.error || 'Unauthorized Access.');
-    if (res.status === 404) throw new Error('Resource not found.');
+    if (res.status === 404) throw new Error(data?.error || 'Resource not found.');
     if (res.status === 409) throw new Error(data?.error || 'Duplicate or conflicting data.');
     throw new Error(data?.error || `HTTP Error ${res.status}`);
   }
@@ -397,7 +398,11 @@ export default function RegistrarDashboard({ initialTab = 'overview', onNavigate
           { id: 'teachers', label: `Faculty / Teachers (${teachers.length})` },
           { id: 'departments', label: 'Departments' },
           { id: 'batches', label: 'Batches' },
-          { id: 'admins', label: 'College Admins' }
+          { id: 'admins', label: 'College Admins' },
+          { id: 'applications', label: 'Applications' },
+          { id: 'licenses', label: 'Licenses & Plans' },
+          { id: 'invitations', label: 'Invitations' },
+          { id: 'audit-logs', label: 'Audit Logs' }
         ].map(t => (
           <button 
             key={t.id}
@@ -416,6 +421,14 @@ export default function RegistrarDashboard({ initialTab = 'overview', onNavigate
           </button>
         ))}
       </div>
+
+      {['applications', 'licenses', 'invitations', 'audit-logs'].includes(activeTab) && (
+        <SuperAdminOnboardingPanels
+          mode={activeTab}
+          colleges={colleges}
+          onCollegesChanged={loadData}
+        />
+      )}
 
       {/* OVERVIEW */}
       {activeTab === 'overview' && (

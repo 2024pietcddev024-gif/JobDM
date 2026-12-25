@@ -80,6 +80,7 @@ import campusHRRoutes from './routes/campusHR.js';
 import privacyRoutes from './routes/privacy.js';
 import mentorshipRoutes from './routes/mentorship.js';
 import placementReadinessRoutes from './routes/placementReadiness.js';
+import onboardingRoutes from './routes/onboarding.js';
 import { authRateLimiter, codeExecutionRateLimiter } from './middleware/rateLimiter.js';
 import db from './db.js';
 
@@ -103,6 +104,7 @@ app.use('/api/campus', campusRoutes);
 app.use('/api/privacy', privacyRoutes);
 app.use('/api/mentorship', mentorshipRoutes);
 app.use('/api/placement-readiness', placementReadinessRoutes);
+app.use('/api/onboarding', onboardingRoutes);
 
 app.get('/api/health', async (req, res) => {
   let dbStatus = 'unconfigured';

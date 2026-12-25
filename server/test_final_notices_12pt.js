@@ -45,11 +45,17 @@ async function main() {
   });
 
   const ts = Date.now();
-  const colsRes = await db.query("SELECT id FROM colleges WHERE status = 'ACTIVE' LIMIT 2");
+  const colsRes = await db.query(`
+    SELECT c.id
+    FROM colleges c
+    WHERE c.status = 'ACTIVE'
+    ORDER BY (SELECT COUNT(*) FROM departments d WHERE d.college_id = c.id) DESC, c.created_at ASC
+    LIMIT 2
+  `);
   const collegeA = colsRes.rows[0].id;
   const collegeB = colsRes.rows[1]?.id || null;
 
-  const deptsRes = await db.query('SELECT id FROM departments WHERE college_id = $1 LIMIT 2', [collegeA]);
+  const deptsRes = await db.query('SELECT id FROM departments WHERE college_id = $1 ORDER BY created_at ASC LIMIT 2', [collegeA]);
   const deptA = deptsRes.rows[0].id;
   const deptB = deptsRes.rows[1]?.id || null;
 
