@@ -29,16 +29,25 @@ app.use((req, res, next) => {
   next();
 });
 
+const buildAllowedOrigins = () => {
+  const extra = (process.env.CORS_ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return new Set([process.env.FRONTEND_URL, ...extra].filter(Boolean));
+};
+
 app.use(cors({
   origin: (origin, callback) => {
-    // In local development or testing, or when origin is missing (server-to-server / curl), allow all
-    if (!origin || process.env.NODE_ENV !== 'production') {
+    // Allow server-to-server / curl requests without an Origin header
+    if (!origin) return callback(null, true);
+    // Preserve local development convenience outside production
+    if (process.env.NODE_ENV !== 'production' && !process.env.VERCEL) {
       return callback(null, true);
     }
-    // In production, validate against allowed domains, Vercel deployments, and loopback origins
-    const allowed = ['http://localhost:5173', 'http://127.0.0.1:5173', process.env.FRONTEND_URL].filter(Boolean);
-    const isVercel = origin && (origin.endsWith('.vercel.app') || origin.includes('vercel.app'));
-    if (allowed.includes(origin) || isVercel || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+    // In production, require explicit allowlist (FRONTEND_URL + CORS_ALLOWED_ORIGINS)
+    const allowedOrigins = buildAllowedOrigins();
+    if (allowedOrigins.has(origin)) {
       return callback(null, true);
     }
     return callback(null, false);
@@ -69,6 +78,8 @@ import campusTutorRoutes from './routes/campusTutor.js';
 import campusTutorAnalyticsRoutes from './routes/campusTutorAnalytics.js';
 import campusHRRoutes from './routes/campusHR.js';
 import privacyRoutes from './routes/privacy.js';
+import mentorshipRoutes from './routes/mentorship.js';
+import placementReadinessRoutes from './routes/placementReadiness.js';
 import { authRateLimiter, codeExecutionRateLimiter } from './middleware/rateLimiter.js';
 import db from './db.js';
 
@@ -90,6 +101,8 @@ app.use('/api/campus/tutor/analytics', campusTutorAnalyticsRoutes);
 app.use('/api/campus/hr', campusHRRoutes);
 app.use('/api/campus', campusRoutes);
 app.use('/api/privacy', privacyRoutes);
+app.use('/api/mentorship', mentorshipRoutes);
+app.use('/api/placement-readiness', placementReadinessRoutes);
 
 app.get('/api/health', async (req, res) => {
   let dbStatus = 'unconfigured';
@@ -109,7 +122,9 @@ app.get('/api/health', async (req, res) => {
     services: {
       api: 'healthy',
       database: dbStatus,
-      piston: process.env.PISTON_URL || process.env.PISTON_API_URL || 'http://localhost:2000/api/v2'
+      piston: (process.env.PISTON_URL || process.env.PISTON_API_URL)
+        ? 'configured'
+        : ((process.env.NODE_ENV === 'production' || process.env.VERCEL) ? 'unconfigured' : 'localhost-default')
     }
   });
 });

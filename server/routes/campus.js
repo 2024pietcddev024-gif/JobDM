@@ -540,4 +540,66 @@ router.delete('/applications/:id/withdraw', async (req, res) => {
   }
 });
 
+// GET /api/campus/notices - Strictly recipient-scoped published notices for Students & Faculty
+router.get('/notices', requireCampusUser, async (req, res) => {
+  try {
+    const collegeId = req.campusContext.college_id;
+    const userId = req.user.id;
+    if (!collegeId) return res.json([]);
+
+    const result = await pool.query(`
+      SELECT 
+        n.*,
+        u.full_name as author_name,
+        d.name as target_department_name,
+        b.name as target_batch_name,
+        nr.is_read,
+        nr.read_at
+      FROM notice_recipients nr
+      JOIN college_notices n ON n.id = nr.notice_id
+      JOIN users u ON n.author_id = u.id
+      LEFT JOIN departments d ON n.target_department_id = d.id
+      LEFT JOIN batches b ON n.target_batch_id = b.id
+      WHERE nr.user_id = $1
+        AND n.college_id = $2
+        AND n.status = 'PUBLISHED'
+        AND (n.expires_at IS NULL OR n.expires_at > NOW())
+      ORDER BY (CASE WHEN n.priority = 'URGENT' THEN 1 WHEN n.priority = 'HIGH' THEN 2 ELSE 3 END), n.published_at DESC NULLS LAST, n.created_at DESC
+      LIMIT 100
+    `, [userId, collegeId]);
+
+    res.json(result.rows);
+  } catch (error) {
+    console.error('[GET /campus/notices] error:', error);
+    res.status(500).json({ error: 'Failed to load notices' });
+  }
+});
+
+// POST /api/campus/notices/:id/read - Mark notice as read for the authenticated recipient
+router.post('/notices/:id/read', requireCampusUser, async (req, res) => {
+  try {
+    const upd = await pool.query(
+      `UPDATE notice_recipients
+       SET is_read = TRUE, read_at = COALESCE(read_at, NOW())
+       WHERE notice_id = $1 AND user_id = $2
+       RETURNING *`,
+      [req.params.id, req.user.id]
+    );
+    if (upd.rows.length === 0) return res.status(404).json({ error: 'Notice not found for your account' });
+
+    // Also mark any matching central notification as read
+    await pool.query(
+      `UPDATE notifications
+       SET is_read = TRUE, read_at = COALESCE(read_at, NOW())
+       WHERE user_id = $1 AND entity_type = 'NOTICE' AND entity_id = $2 AND is_read = FALSE`,
+      [req.user.id, req.params.id]
+    );
+
+    res.json({ success: true, recipient: upd.rows[0] });
+  } catch (error) {
+    console.error('[POST /campus/notices/:id/read] error:', error);
+    res.status(500).json({ error: 'Failed to mark notice as read' });
+  }
+});
+
 export default router;

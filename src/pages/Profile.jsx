@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import ResumeUploader from '../components/ResumeUploader';
+import StudentConnectionsCard from '../components/mentorship/StudentConnectionsCard';
 import { 
   User, Mail, Briefcase, Award, Flame, Save, CheckCircle, 
   AlertCircle, Lock, Eye, EyeOff, Code, GraduationCap, 
@@ -23,7 +24,7 @@ const PROGRAMMING_LANGUAGES = [
   { id: 'sql', name: 'SQL' }
 ];
 
-export default function Profile() {
+export default function Profile({ onNavigate }) {
   const { user, updateUserProfile, updateResumeData } = useAuth();
 
   // Use correct DB field names with fallbacks
@@ -658,6 +659,11 @@ export default function Profile() {
           </div>
         </form>
       </div>
+
+      {/* Teacher & Class Connections */}
+      <StudentConnectionsCard
+        onMessageTeacher={(teacherId) => onNavigate && onNavigate('student-communication', { tab: 'messages', teacherId })}
+      />
 
       {/* Resume Management */}
       <div className="rounded-3xl p-6 lg:p-8 border border-emerald-200 dark:border-emerald-800/40 bg-emerald-50/60 dark:bg-emerald-950/20 space-y-4 shadow-sm">

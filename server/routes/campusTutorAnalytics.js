@@ -88,17 +88,13 @@ router.get('/overview', async (req, res) => {
     `, studentSubqueryParams);
     const totalCodingSolved = parseInt(codingRes.rows[0].total, 10);
 
-    // Daily Task
+    // Daily Task — real assignment_students completion rather than hardcoded problem thresholds
     const dailyRes = await pool.query(`
-      WITH daily_solves AS (
-        SELECT user_id, COUNT(DISTINCT problem_id) as solved_today
-        FROM coding_attempts
-        WHERE status = 'solved' AND created_at >= (NOW() AT TIME ZONE 'UTC')::date
-        AND user_id IN (${getAuthorizedStudentsSubquery})
-        GROUP BY user_id
-      )
-      SELECT COUNT(*) as count FROM daily_solves WHERE solved_today >= 20
-    `, studentSubqueryParams);
+      SELECT COUNT(DISTINCT student_user_id) as count
+      FROM assignment_students
+      WHERE teacher_user_id = $1 AND status = 'COMPLETED'
+        AND (submitted_at::date = CURRENT_DATE OR due_date::date = CURRENT_DATE)
+    `, [tutorId]);
     const studentsCompletedDailyTask = parseInt(dailyRes.rows[0].count, 10);
 
     res.json({
@@ -272,8 +268,22 @@ router.get('/students/:studentId', async (req, res) => {
     `, [studentId]);
 
     const dailyRes = await pool.query(`
-      SELECT COUNT(DISTINCT problem_id) as count FROM coding_attempts 
-      WHERE user_id = $1 AND status = 'solved' AND created_at >= (NOW() AT TIME ZONE 'UTC')::date
+      SELECT
+        COUNT(*) FILTER (WHERE status = 'COMPLETED')::int as completed_count,
+        COUNT(*)::int as total_count,
+        COALESCE(SUM(attempted_count), 0)::int as attempted_count
+      FROM assignment_students
+      WHERE student_user_id = $1 AND teacher_user_id = $2
+        AND (due_date::date = CURRENT_DATE OR created_at::date = CURRENT_DATE)
+    `, [studentId, tutorId]);
+
+    const aptRes = await pool.query(`
+      SELECT COUNT(*)::int as sessions,
+             ROUND(AVG(score)::numeric, 1) as avg_score,
+             COALESCE(SUM(completed_questions), 0)::int as attempted,
+             COALESCE(SUM(correct_answers), 0)::int as correct
+      FROM aptitude_sessions
+      WHERE user_id = $1 AND is_completed = true
     `, [studentId]);
 
     const actRes = await pool.query(`
@@ -281,6 +291,8 @@ router.get('/students/:studentId', async (req, res) => {
         SELECT created_at FROM coding_attempts WHERE user_id = $1
         UNION ALL
         SELECT created_at FROM interview_sessions WHERE user_id = $1
+        UNION ALL
+        SELECT attempted_at as created_at FROM question_attempts WHERE student_user_id = $1
       ) acts
     `, [studentId]);
 
@@ -297,10 +309,17 @@ router.get('/students/:studentId', async (req, res) => {
         recentSolved: parseInt(cRecentRes.rows[0].total, 10),
         lastSolvedAt: cRes.rows[0].last_at
       },
+      aptitude: {
+        sessions: aptRes.rows[0].sessions,
+        averageScore: aptRes.rows[0].avg_score ? parseFloat(aptRes.rows[0].avg_score) : null,
+        attempted: aptRes.rows[0].attempted,
+        correct: aptRes.rows[0].correct
+      },
       dailyTask: {
-        solvedToday: parseInt(dailyRes.rows[0].count, 10),
-        goal: 20,
-        completed: parseInt(dailyRes.rows[0].count, 10) >= 20
+        completedToday: dailyRes.rows[0].completed_count,
+        assignedToday: dailyRes.rows[0].total_count,
+        attemptedToday: dailyRes.rows[0].attempted_count,
+        completed: dailyRes.rows[0].total_count > 0 && dailyRes.rows[0].completed_count >= dailyRes.rows[0].total_count
       },
       activity: {
         lastActivityAt: actRes.rows[0].last_at

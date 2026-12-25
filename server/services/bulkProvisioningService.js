@@ -286,6 +286,11 @@ export async function bulkProvisionUsers(collegeId, adminUserId, usersList, opti
     totalReceived: usersList.length,
     provisionedCount: provisionedUsers.length,
     errorCount: errors.length,
+    summary: {
+      totalSubmitted: usersList.length,
+      successfulCount: provisionedUsers.length,
+      failedCount: errors.length
+    },
     college: {
       id: college.id,
       name: college.name,

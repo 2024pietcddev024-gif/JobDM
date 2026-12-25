@@ -791,17 +791,44 @@ export async function simulateCodeExecution({ language, code, testCases, problem
 
   let res;
   try {
-    const rawUrl = process.env.PISTON_URL || process.env.PISTON_API_URL || 'http://localhost:2000/api/v2/execute';
+    const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
+    const configuredUrl = process.env.PISTON_URL || process.env.PISTON_API_URL;
+    if (!configuredUrl && isProd) {
+      return {
+        status: 'service_unavailable',
+        passedCount: 0,
+        totalCount: testCases.length,
+        results: [],
+        compileError: 'Code execution service is not configured for production. Set PISTON_API_URL to a reachable HTTPS Piston endpoint.'
+      };
+    }
+    const rawUrl = configuredUrl || 'http://localhost:2000/api/v2/execute';
     const cleanUrl = rawUrl.replace(/\/+$/, '');
     const executeUrl = cleanUrl.endsWith('/execute') ? cleanUrl : `${cleanUrl}/execute`;
 
     res = await fetch(executeUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(15000)
     });
+    if (!res.ok) {
+      return {
+        status: 'service_unavailable',
+        passedCount: 0,
+        totalCount: testCases.length,
+        results: [],
+        compileError: `Code execution service returned HTTP ${res.status}.`
+      };
+    }
   } catch(e) {
-    return { status: 'error', compileError: 'Failed to connect to code execution engine: ' + (e.message || 'Host unreachable') };
+    return {
+      status: 'service_unavailable',
+      passedCount: 0,
+      totalCount: testCases.length,
+      results: [],
+      compileError: 'Failed to connect to code execution engine: ' + (e.message || 'Host unreachable')
+    };
   }
   
   const data = await res.json();

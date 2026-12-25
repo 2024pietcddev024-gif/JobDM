@@ -8,6 +8,20 @@ export default {
   theme: {
     extend: {
       colors: {
+        lm: {
+          bg: '#F5F7FC',
+          sidebar: '#FFFFFF',
+          card: '#FFFFFF',
+          text: '#172033',
+          secondary: '#536179',
+          muted: '#718096',
+          purple: '#5145E5',
+          'purple-hover': '#4338CA',
+          border: '#DCE2EF',
+          success: '#059669',
+          warning: '#D97706',
+          error: '#DC2626',
+        },
         brand: {
           50: '#f0f4ff',
           100: '#e0e9ff',

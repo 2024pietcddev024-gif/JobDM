@@ -51,23 +51,43 @@ VITE_API_URL=http://localhost:3001/api
 
 ### 3. Set up the database
 
-Run the schema against your Supabase PostgreSQL database:
+Run the base schema and all numbered migrations (including `016_teacher_student_interconnection.js`, which creates the classes, connections, assignments, question attempts, feedback, AI recommendations, learning plans, chat, notifications, and Supabase RLS policies):
 
 ```bash
-# Using psql (replace with your connection string)
-psql "postgresql://postgres.xxxx:password@host:5432/postgres" -f backend_schema.sql
+npm run migrate
+```
 
-# Or paste backend_schema.sql into the Supabase SQL Editor
+To run only the Teacher–Student Mentorship migration:
+
+```bash
+node server/migrations/016_teacher_student_interconnection.js
 ```
 
 ### 4. Start the application
 
 ```bash
-# Starts both frontend (port 3000) and backend (port 3001) concurrently
+# Starts both frontend (Vite) and backend (port 3001) concurrently
 npm run dev
 ```
 
-The app opens at **http://localhost:3000**.
+To verify the production frontend build and the end-to-end Teacher–Student workflow (including API RBAC and PostgreSQL RLS enforcement):
+
+```bash
+npm run build
+node server/test_teacher_student_interconnection.js
+```
+
+---
+
+## Teacher–Student Interconnection & AI Mentorship
+
+- **Classes & Connections**: Teachers create classes with unique invite codes (`IQ-XXXXXX`) and shareable invite links (`/?joinCode=IQ-XXXXXX`). Students join by code or send connection requests; teachers approve, reject, or remove connections.
+- **Daily Tasks & Assignments**: Teachers assign MCQ, Coding, Conceptual, or Mixed practice tasks to a class, selected students, or an individual student. Tasks pull from the existing `aptitude_questions` and `coding_problems` banks and generate remaining questions server-side via Gemini AI.
+- **Genuine Attempt Tracking & Monitoring**: Every answered question is saved in `question_attempts`; unanswered questions never count as completed, and tasks can only be submitted once all assigned questions are attempted. Teachers inspect per-student daily task history, accuracy, weak/strong topics, and individual submitted answers.
+- **Teacher Feedback & Follow-Through**: Teachers send structured feedback with weak topics, study materials, and goals; students acknowledge feedback and update follow-through status without altering teacher feedback text.
+- **Real-Time Chat & Notifications**: 1-to-1 conversations (`conversations`, `messages`) and persistent notifications (`notifications`) are delivered live over Server-Sent Events (`/api/mentorship/stream`) and backed by Supabase Realtime publication tables with read receipts.
+- **AI Weak-Topic Analysis & Assistants**: Uses real recorded attempt data to detect weak topics, generate personalized recommendations and learning plans (drafts require teacher review/approval before becoming official assignments), and power the Teacher AI Teaching Assistant and Student AI Study Assistant.
+- **Row Level Security**: Migration `016` enables PostgreSQL RLS policies on all mentorship tables for the `authenticated` role using `public.current_actor_id()`.
 
 ---
 

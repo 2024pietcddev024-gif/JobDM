@@ -87,8 +87,31 @@ export const getClient = async () => {
   return pool.connect();
 };
 
+/**
+ * Execute a callback inside a transaction with Supabase RLS active (`ROLE authenticated`)
+ * and `app.current_user_id` + `request.jwt.claim.sub` scoped to the authenticated user.
+ */
+export const withUserContext = async (userId, fn) => {
+  const client = await getClient();
+  try {
+    await client.query('BEGIN');
+    await client.query('SET LOCAL ROLE authenticated');
+    await client.query("SELECT set_config('app.current_user_id', $1, true)", [String(userId)]);
+    await client.query("SELECT set_config('request.jwt.claim.sub', $1, true)", [String(userId)]);
+    const result = await fn(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch (_) {}
+    throw err;
+  } finally {
+    client.release();
+  }
+};
+
 export default {
   query,
   getClient,
+  withUserContext,
   get pool() { return pool; }
 };
